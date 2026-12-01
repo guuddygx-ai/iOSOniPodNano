@@ -1,0 +1,42 @@
+name: Build iOS rootfs
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "iOS version: 1, 2, 3, 4, 4.3.5, 5, 6, 7, 8, 9, 10"
+        required: true
+        default: "3"
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: macos-latest
+    timeout-minutes: 240
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Build rootfs image
+        run: |
+          set -euo pipefail
+          python3 start rootfs "${{ inputs.version }}"
+
+      - name: Show built image
+        run: |
+          set -euo pipefail
+          ls -lh build/*.img
+
+      - name: Publish image to a release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag="rootfs-${GITHUB_RUN_ID}"
+          gh release create "$tag" \
+            --title "iOS ${{ inputs.version }} rootfs" \
+            --notes "Built from ${GITHUB_SHA}" || true
+          gh release upload "$tag" build/*.img --clobber
